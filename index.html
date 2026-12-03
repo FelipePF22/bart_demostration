@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BART — Demostração</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,800&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: product reveal with an engineer's precision — calm, factual, confident.
+   IDEA: the CAD exploded-assembly sheet: one live model, each scroll step isolates a subassembly.
+   PICTURE: the real BART STEP assembly in WebGL, sticky full-screen; the rest fades to a ghost.
+   COLOUR and TYPE: drafting-paper ground, graphite ink, one signal red for callouts; Archivo expanded + IBM Plex.
+   LAYOUT: sticky stage behind; narrow text cards on the left (bottom on phones) that scroll past. */
+:root{color-scheme:light dark;--bg:light-dark(#e8eae4,#111315);--ink:light-dark(#15181b,#e9ebe6);--mut:light-dark(#5a636b,#9aa3aa);--card:light-dark(#f6f7f3e6,#1a1d20e6);--line:light-dark(#c9cdc5,#2c3135);--acc:#e5482f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h1{font-size:clamp(64px,13vw,168px);letter-spacing:-.02em;line-height:.9}
+h2{font-size:clamp(30px,3.6vw,46px)}
+p{margin:0 0 12px;max-width:62ch}
+.k{font:500 13px/1.3 "IBM Plex Mono",monospace;color:var(--acc);margin-bottom:10px}
+.story{display:grid}
+.stage,.steps{grid-area:1/1}
+.stage{position:sticky;top:0;height:100vh;height:100svh;align-self:start;overflow:hidden;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px;background-position:center}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 60% 50%,transparent 30%,var(--bg) 85%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tags{position:absolute;inset:0;pointer-events:none;z-index:2}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;font:500 13px/1.2 "IBM Plex Sans",sans-serif;white-space:nowrap;transition:opacity .2s}
+.tag i{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px #e5482f33;flex:none}
+.tag span{background:var(--card);border:1px solid var(--line);padding:4px 8px;border-radius:4px}
+.load{position:absolute;right:max(5vw,16px);bottom:28px;z-index:3;width:min(360px,80vw);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.load b{display:block;font-weight:500;margin-bottom:8px}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden}.bar div{height:100%;width:0;background:var(--acc);transition:width .3s}
+.load small{display:block;color:var(--mut);margin-top:8px;font-size:13px}
+.load.err{border-color:var(--acc)}
+.pick{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:0 16px;border-radius:6px;background:var(--acc);color:#fff;font-weight:500;cursor:pointer}.pick:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.steps{position:relative;z-index:4;pointer-events:none}
+.step{min-height:100vh;display:flex;align-items:center;padding:0 max(5vw,16px)}
+.card{pointer-events:auto;width:min(400px,100%);background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px;padding:24px 26px}
+.card p{color:var(--ink)}
+.hero{align-items:flex-end;padding-bottom:12vh}
+.hero .card{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;width:auto}
+.hero p{font-size:17px;max-width:38ch}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:18px 0 0;padding:0;list-style:none}
+.stats li{font-size:13px;color:var(--mut)}.stats b{display:block;font:600 22px/1.2 Archivo,sans-serif;font-stretch:112%;color:var(--ink);white-space:nowrap}
+.hint{margin-top:22px;font-size:13px;color:var(--mut)}
+ul.parts{margin:10px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+ul.parts li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+ul.parts li span:last-child{color:var(--mut);white-space:nowrap}
+.end{min-height:100vh;align-items:center;margin-bottom:40vh}
+.end .card{width:min(520px,100%)}
+@media(max-width:720px){
+  .step{align-items:flex-end;padding-bottom:20px}
+  .card{padding:18px}
+  .hero{padding-bottom:10vh}
+  .tag{font-size:12px}
+  .load{left:16px;right:16px;width:auto;top:16px;bottom:auto}
+}
+@media(prefers-reduced-motion:reduce){.tag,.bar div{transition:none}}
+</style>
+</head>
+<body>
+<main class="story">
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Modelo 3D do BART"></canvas>
+    <div class="tags" id="tags"></div>
+    <div class="load" id="load" role="status"><b id="lt">Carregando o modelo 3D…</b><div class="bar"><div id="lb"></div></div><small id="ls">Montagem do Inventor em glTF</small></div>
+  </div>
+  <div class="steps">
+    <section class="step hero" data-s="0"><div class="card">
+      <div class="k">AeroTech Lab · EESC-USP</div>
+      <h1>BART</h1>
+      <p>Basic Autonomous Rover for Testing: um rover omnidirecional sobre rodas mecanum (Aerotech LAB), construído para pesquisa em Fusion SLAM.</p>
+      <ul class="stats" id="stats"></ul>
+      <div class="hint">Role a página para desmontar ↓</div>
+    </div></section>
+
+    <section class="step" data-s="1"><div class="card">
+      <div class="k">Estrutura</div>
+      <h2>Dois andares, um chassi leve</h2>
+      <p>Duas placas de PLA presas por laterais de alumínio formam a base. Quatro espaçadores elevam o segundo andar, onde fica a eletrônica de alto nível.</p>
+      <ul class="parts"><li><span>Placas de PLA</span><span>2</span></li><li><span>Laterais de alumínio</span><span>2</span></li><li><span>Espaçadores do 2º andar</span><span>4</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="2"><div class="card">
+      <div class="k">Locomoção</div>
+      <h2>Dinâmica ao movimentar</h2>
+      <p>O sistema de tração conta com quatro motores DC, cada um conectado por um conjunto de acoplamento, que acionam quatro rodas Mecanum, compostas por nove roletes cada. Organizadas em pares espelhados para formar o padrão geométrico em "X", essas rodas permitem o movimento omnidirecional da plataforma, possibilitando translação lateral e giro no próprio eixo.</p>
+      <ul class="parts"><li><span>Motores DC</span><span>4</span></li><li><span>Rodas mecanum</span><span>4 × 9 roletes</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="3"><div class="card">
+      <div class="k">Odometria</div>
+      <h2>Cada roda medida no eixo</h2>
+      <p>Em cada eixo, um ímã gira sobre um sensor magnético AS5600, montado numa base própria com rolamento. É dessa leitura que sai a odometria das rodas.</p>
+      <ul class="parts"><li><span>Conjuntos de encoder</span><span>4</span></li><li><span>Sensor</span><span>AS5600</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="4"><div class="card">
+      <div class="k">Energia</div>
+      <h2>Sistema de Alimentação</h2>
+      <p>Nove células 18650 alimentam o Alto nível acionado por meio de uma chave de alavanca. Para os motores, destaca uma bateria 3S dedicada.</p>
+      <ul class="parts"><li><span>Células 18650</span><span>9</span></li><li><span>Suportes</span><span>3</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="5"><div class="card">
+      <div class="k">Baixo nível</div>
+      <h2>O controle dos motores</h2>
+      <p>Um ESP32 (Wemos D1 R32) comanda duas pontes H L298N. Uma ventoinha de 40 mm resfria o conjunto.</p>
+      <ul class="parts"><li><span>ESP32 Wemos D1 R32</span><span>1</span></li><li><span>Ponte H L298N</span><span>2</span></li><li><span>Ventoinha 40 mm</span><span>1</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="6"><div class="card">
+      <div class="k">Alto nível</div>
+      <h2>O computador de bordo</h2>
+      <p>Um módulo Toradex Verdin sobre a placa carrier, com ventoinha de 40 mm, duas antenas e um regulador step-down LM2596. É aqui que roda o ROS 2.</p>
+      <ul class="parts"><li><span>Toradex Verdin + carrier</span><span>1</span></li><li><span>Antenas</span><span>2</span></li><li><span>Regulador LM2596</span><span>1</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="7"><div class="card">
+      <div class="k">Percepção</div>
+      <h2>O que o BART enxerga</h2>
+      <p>Uma Intel RealSense (fonte primária do SLAM) e um RPLIDAR C1 no alto (refinamento de imagens). Uma IMU e um multiplexador I²C TCA9548A ficam em cases próprios.</p>
+      <ul class="parts"><li><span>Câmera RGB-D</span><span>RealSense</span></li><li><span>LiDAR 2D</span><span>RPLIDAR C1</span></li><li><span>IMU + mux I²C</span><span>TCA9548A</span></li></ul>
+    </div></section>
+
+    <section class="step" data-s="8"><div class="card">
+      <div class="k">Vista explodida</div>
+      <h2>Tudo de uma vez</h2>
+      <p>Os mesmos subconjuntos, afastados do centro do robô.</p>
+    </div></section>
+
+    <section class="step end" data-s="9"><div class="card">
+      <div class="k">Montagem completa</div>
+      <h2>BART</h2>
+      <p>Este modelo é a montagem real do Autodesk Inventor, exportada em glTF com toda a hierarquia de peças.</p>
+      <ul class="stats" id="stats2"></ul>
+    </div></section>
+  </div>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+{
+const THREE = await import('three');
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- groups and sections ---------- */
+const W = s => new RegExp('(^|[^a-z0-9])(' + s + ')([^a-z0-9]|$)', 'i');
+const RULES = [
+  ['cam', W('conjunto_camera|realsense[a-z0-9_ ]*|case_realsense')],
+  ['lid', W('conjunto_rplidar|rplidar c1|suporte_lidar')],
+  ['imu', W('conjunto_imu|conjunto_multiplex')],
+  ['alto', W('conjunto_alto_nivel')],
+  ['baixo', W('conjunto_baixo_nivel')],
+  ['bat', W('conjunto_bateria')],
+  ['enc', W('conjuto_encoders|conjunto_encoders')],
+  ['roda', W('roda|roda_mir1|roda_mir2|mecanum_9rolos_a[a-z0-9_]*')],
+  ['mot', W('motor_dc|acoplamento_motor|bucha')],
+];
+const GROUPS = ['est', 'roda', 'mot', 'enc', 'bat', 'baixo', 'alto', 'cam', 'lid', 'imu'];
+const groupOf = p => { for (const [g, re] of RULES) if (re.test(p)) return g; return 'est'; };
+const ALL = GROUPS;
+// dir = [front, right, up] components of the camera direction
+const SECTIONS = [
+  { g: ALL, dir: [1, -0.9, 0.65], d: 2.3, focus: ALL },
+  { g: ['est'], dir: [0.6, -1, 0.9], d: 2.0, focus: ['est'] },
+  { g: ['roda', 'mot'], dir: [0.4, -1, 0.35], d: 1.55, focus: ['roda', 'mot'] },
+  { g: ['enc'], dir: [0.2, -1, 0.55], d: 1.0, focus: ['enc', 'roda'], fade: { roda: 0.35 } },
+  { g: ['bat'], dir: [-0.6, -1, 0.6], d: 1.0, focus: ['bat'] },
+  { g: ['baixo'], dir: [0.7, -1, 0.2], d: 1.0, focus: ['baixo'] },
+  { g: ['alto'], dir: [-0.4, -0.8, 1], d: 1.0, focus: ['alto'] },
+  { g: ['cam', 'lid', 'imu'], dir: [1, -0.55, 0.5], d: 1.25, focus: ['cam', 'lid', 'imu'] },
+  { g: ALL, dir: [0.8, -1, 0.9], d: 3.1, focus: ALL, explode: 1 },
+  { g: ALL, dir: [-1, -0.9, 0.55], d: 2.25, focus: ALL },
+];
+const TAGS = [
+  [],
+  [['placa_pla', 'Placa de PLA'], ['lateral_aluminio', 'Lateral de alumínio'], ['espassador_segundo_andar', 'Espaçador']],
+  [['motor_dc', 'Motor DC'], ['roda_mir1', 'Roda mecanum · 9 roletes'], ['acoplamento_motor', 'Acoplamento']],
+  [['as5600', 'AS5600'], ['ima', 'Ímã'], ['bearing', 'Rolamento']],
+  [['pilha_18650', 'Células 18650'], ['botao_alavanca', 'Chave'], ['bateria_motores', 'Bateria dos motores']],
+  [['esp32_wemos_d1_r32', 'ESP32'], ['l298n', 'Ponte H L298N'], ['40x40x10 dc fan', 'Ventoinha']],
+  [['verdin_board', 'Toradex Verdin'], ['antena', 'Antenas'], ['lm2596', 'LM2596']],
+  [['realsense_d435', 'RealSense'], ['rplidar c1', 'RPLIDAR C1'], ['imu', 'IMU'], ['tca9548a', 'TCA9548A']],
+  [], [],
+];
+
+/* ---------- load the GLB ---------- */
+const setLoad = (t, s, f) => { if (t) $('lt').textContent = t; if (s != null) $('ls').textContent = s; if (f != null) $('lb').style.width = (f * 100).toFixed(1) + '%'; };
+const fmtMB = b => (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+// Coloque o BART.glb na mesma pasta deste index.html
+const MODEL = 'BART.glb';
+const readStream = async (r, total) => {
+  const rd = r.body.getReader(); const parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; setLoad(null, total ? `${fmtMB(got)} de ${fmtMB(total)}` : fmtMB(got), total ? 0.9 * Math.min(1, got / total) : 0.5); }
+  return new Blob(parts).arrayBuffer();
+};
+// Fallback for file:// (browsers block fetch there): let the visitor pick or drop the .glb
+const askForFile = msg => new Promise(res => {
+  const box = $('load'); box.classList.remove('err');
+  setLoad('Selecione o arquivo BART.glb', msg, 0);
+  const lab = document.createElement('label'); lab.className = 'pick';
+  lab.innerHTML = 'Escolher arquivo<input type="file" accept=".glb" hidden>';
+  box.appendChild(lab);
+  const take = f => { if (!f) return; lab.remove(); setLoad('Lendo o modelo…', f.name, 0.5); f.arrayBuffer().then(res); };
+  lab.querySelector('input').onchange = e => take(e.target.files[0]);
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); take(e.dataTransfer.files[0]); });
+});
+let gltf;
+try {
+  setLoad('Baixando o modelo…', '', 0.02);
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  let buf;
+  try {
+    const r = await fetch(MODEL);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    buf = await readStream(r, +r.headers.get('content-length') || 0);
+  } catch (e) {
+    buf = await askForFile(location.protocol === 'file:' ? 'Aberto direto do disco, o navegador bloqueia a leitura automática. Escolha o arquivo ou arraste-o para a página.' : 'Não achei ' + MODEL + ' ao lado da página. Escolha o arquivo ou arraste-o para cá.');
+  }
+  setLoad('Montando a cena…', '', 0.95);
+  gltf = await new GLTFLoader().parseAsync(buf, '');
+} catch (e) {
+  $('load').classList.add('err'); setLoad('Não foi possível carregar o modelo', String(e.message || e), 0); throw e;
+}
+
+/* ---------- build scene ---------- */
+const V = THREE.Vector3;
+const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const groupObj = {}, mats = {};
+for (const g of GROUPS) { groupObj[g] = new THREE.Group(); scene.add(groupObj[g]); mats[g] = []; }
+const root = gltf.scene; root.updateMatrixWorld(true);
+// GLTFLoader strips ':' etc. from names; restore the Inventor names
+{ const jn = gltf.parser.json.nodes || []; root.traverse(o => { const a = gltf.parser.associations.get(o); if (a && a.nodes != null && jn[a.nodes] && jn[a.nodes].name) o.name = jn[a.nodes].name; }); }
+let partCount = 0;
+root.traverse(o => { if (/:\d+$/.test(o.name || '')) partCount++; });
+for (const top of [...root.children]) {
+  const g = groupOf((top.name || '').toLowerCase());
+  groupObj[g].attach(top);
+  const cache = new Map();
+  top.traverse(o => {
+    if (!o.isMesh) return;
+    const conv = m => {
+      if (cache.has(m)) return cache.get(m);
+      const c = m.clone(); c.transparent = true; c.side = THREE.DoubleSide;
+      c.userData.base = 1;
+      if (c.transmission > 0) { c.transmission = 0; c.userData.base = 0.35; }
+      if (c.opacity < 1) c.userData.base = Math.min(c.userData.base, c.opacity);
+      cache.set(m, c); mats[g].push(c); return c;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
+}
+scene.updateMatrixWorld(true);
+const info = []; let triCount = 0;
+const gmin = new V(Infinity, Infinity, Infinity), gmax = new V(-Infinity, -Infinity, -Infinity);
+for (const g of GROUPS) groupObj[g].traverse(o => {
+  if (!o.isMesh) return;
+  const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return;
+  const names = []; let p = o; while (p && p !== groupObj[g]) { names.unshift(p.name || ''); p = p.parent; }
+  info.push({ path: names.join('/').toLowerCase(), g, min: b.min, max: b.max });
+  gmin.min(b.min); gmax.max(b.max);
+  const gi = o.geometry.index; triCount += (gi ? gi.count : o.geometry.attributes.position.count) / 3;
+});
+const center = gmin.clone().add(gmax).multiplyScalar(0.5);
+const radius = gmin.distanceTo(gmax) / 2;
+const unit = radius < 5 ? 1000 : 1; // GLB in metres → mm
+
+const groupBox = gs => { const b = new THREE.Box3(); for (const it of info) if (gs.includes(it.g)) { b.expandByPoint(it.min); b.expandByPoint(it.max); } return b; };
+const snap = v => { const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)]; const i = a.indexOf(Math.max(...a)); const o = new V(); o.setComponent(i, Math.sign(v.getComponent(i)) || 1); return o; };
+const cLid = groupBox(['lid']), cCam = groupBox(['cam']);
+const U = cLid.isEmpty() ? new V(0, 1, 0) : snap(cLid.getCenter(new V()).sub(center));
+let fv = cCam.isEmpty() ? new V(1, 0, 0) : cCam.getCenter(new V()).sub(center);
+fv.addScaledVector(U, -fv.dot(U));
+const F = snap(fv.lengthSq() ? fv : new V(1, 0, 0));
+const R = new V().crossVectors(F, U);
+const size = gmax.clone().sub(gmin);
+const along = a => Math.abs(size.dot(a)) * unit;
+
+const FOV = 14, LENS = Math.tan(32 * Math.PI / 360) / Math.tan(FOV * Math.PI / 360); // narrow lens ≈ Inventor's iso view
+const camera = new THREE.PerspectiveCamera(FOV, 1, radius / 50, radius * 80);
+camera.up.copy(U);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.copy(center).addScaledVector(U, radius * 4).addScaledVector(F, radius * 2).addScaledVector(R, -radius * 2); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.copy(center).addScaledVector(R, radius * 3).addScaledVector(F, -radius * 2); scene.add(fill);
+
+// explode directions
+const explodeVec = {};
+for (const g of GROUPS) {
+  const b = groupBox([g]); if (b.isEmpty()) { explodeVec[g] = new V(); continue; }
+  const d = b.getCenter(new V()).sub(center);
+  const h = d.dot(U), f = d.dot(F), r = d.dot(R);
+  explodeVec[g] = new V().addScaledVector(U, h * 1.6 + (h > 0 ? radius * 0.25 : 0)).addScaledVector(F, f * 1.3).addScaledVector(R, r * 1.5);
+}
+explodeVec.est = new V();
+
+// section camera states
+const st = SECTIONS.map(s => {
+  const b = groupBox(s.g); if (b.isEmpty()) b.set(gmin, gmax);
+  const t = b.getCenter(new V()); const r = Math.max(b.min.distanceTo(b.max) / 2, radius * 0.18);
+  if (s.explode) t.addScaledVector(U, radius * 0.2);
+  const dir = new V().addScaledVector(F, s.dir[0]).addScaledVector(R, s.dir[1]).addScaledVector(U, s.dir[2]).normalize();
+  const focus = {}; for (const g of GROUPS) focus[g] = s.focus.includes(g) ? (s.fade?.[g] ?? 1) : 0;
+  const dist = s.g === ALL ? r * s.d * 1.35 : Math.max(r * s.d * 2.6, radius * 1.9);
+  return { t, dir, dist: dist * LENS, focus, ex: s.explode || 0 };
+});
+
+// tags
+const tagEls = TAGS.map((list, si) => list.map(([re, txt]) => {
+  const rx = W(re); const g = SECTIONS[si].g;
+  const hit = info.find(it => g.includes(it.g) && rx.test(it.path));
+  if (!hit) return null;
+  const b = new THREE.Box3(hit.min, hit.max);
+  const el = document.createElement('div'); el.className = 'tag'; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = txt; el.style.opacity = 0;
+  $('tags').appendChild(el);
+  return { el, p: b.getCenter(new V()), g: hit.g };
+}).filter(Boolean));
+
+// stats
+const mm = v => Math.round(v).toLocaleString('pt-BR') + ' mm';
+const statsHTML = [['Comprimento', mm(along(F))], ['Largura', mm(along(R))], ['Altura', mm(along(U))], ['Peças', partCount.toLocaleString('pt-BR')]];
+for (const id of ['stats', 'stats2']) $(id).innerHTML = statsHTML.map(([a, b]) => `<li><b>${b}</b>${a}</li>`).join('');
+$('stats2').insertAdjacentHTML('beforeend', `<li><b>${(triCount / 1e6).toFixed(2).replace('.', ',')} mi</b>Triângulos</li>`);
+
+/* ---------- scroll + render ---------- */
+const steps = [...document.querySelectorAll('.step')];
+let centers = [];
+const measure = () => { centers = steps.map(s => s.offsetTop + s.offsetHeight / 2); };
+const resize = () => {
+  const c = $('cv'); const w = c.clientWidth, h = c.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); measure();
+};
+const ro = new ResizeObserver(resize); ro.observe($('stage'));
+resize();
+const progress = () => {
+  const y = scrollY + innerHeight / 2;
+  if (y <= centers[0]) return 0;
+  for (let i = 0; i < centers.length - 1; i++) if (y < centers[i + 1]) return i + (y - centers[i]) / (centers[i + 1] - centers[i]);
+  return centers.length - 1;
+};
+const ease = t => t * t * (3 - 2 * t);
+const cur = { t: st[0].t.clone(), dir: st[0].dir.clone(), dist: st[0].dist, ex: 0, focus: { ...st[0].focus } };
+const narrow = () => innerWidth < 720;
+const tmpT = new V(), tmpD = new V(), q = new THREE.Quaternion(), proj = new V();
+let t0 = performance.now(), first = true;
+function frame(now) {
+  const p = progress(); const i = Math.min(Math.floor(p), st.length - 2); const k = ease(Math.min(1, Math.max(0, p - i)));
+  const A = st[i], B = st[i + 1];
+  tmpT.lerpVectors(A.t, B.t, k); tmpD.lerpVectors(A.dir, B.dir, k).normalize();
+  const dist = A.dist + (B.dist - A.dist) * k, ex = A.ex + (B.ex - A.ex) * k;
+  const a = first || reduce ? 1 : 0.08; first = false;
+  cur.t.lerp(tmpT, a); cur.dir.lerp(tmpD, a).normalize(); cur.dist += (dist - cur.dist) * a; cur.ex += (ex - cur.ex) * a;
+  const sway = reduce ? 0 : Math.sin((now - t0) / 4000) * 0.12;
+  q.setFromAxisAngle(U, sway);
+  const d = cur.dir.clone().applyQuaternion(q);
+  // keep subject clear of the text card on wide screens
+  const shift = narrow() ? cur.t.clone().addScaledVector(U, -cur.dist * 0.12) : cur.t;
+  camera.position.copy(shift).addScaledVector(d, cur.dist);
+  camera.lookAt(shift);
+  if (!narrow()) { const cw = renderer.domElement.clientWidth, ch = renderer.domElement.clientHeight; camera.setViewOffset(cw, ch, -0.15 * cw, 0, cw, ch); } else { camera.clearViewOffset(); camera.aspect = renderer.domElement.clientWidth / renderer.domElement.clientHeight; camera.updateProjectionMatrix(); }
+  for (const g of GROUPS) {
+    const target = A.focus[g] + (B.focus[g] - A.focus[g]) * k;
+    cur.focus[g] += (target - cur.focus[g]) * a;
+    const f = cur.focus[g];
+    for (const m of mats[g]) { m.opacity = m.userData.base * (0.04 + 0.96 * f); m.depthWrite = f > 0.6 && m.userData.base === 1; }
+    groupObj[g].position.copy(explodeVec[g]).multiplyScalar(cur.ex);
+    groupObj[g].visible = f > 0.01 || true;
+  }
+  renderer.render(scene, camera);
+  // tags
+  const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+  tagEls.forEach((list, si) => {
+    const o = Math.max(0, 1 - Math.abs(p - si) * 3);
+    for (const tg of list) {
+      if (o <= 0) { tg.el.style.opacity = 0; continue; }
+      proj.copy(tg.p).add(groupObj[tg.g].position).project(camera);
+      const x = (proj.x * 0.5 + 0.5) * w, y = (-proj.y * 0.5 + 0.5) * h;
+      tg.el.style.opacity = proj.z < 1 ? o : 0;
+      tg.el.style.transform = `translate(${Math.round(x - 4)}px,${Math.round(y - 10)}px)`;
+    }
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+addEventListener('load', measure);
+$('load').hidden = true;
+}
+</script>
+</body>
+</html>
